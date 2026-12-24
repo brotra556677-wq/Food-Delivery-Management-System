@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   X,
   ShoppingBag,
@@ -37,19 +37,32 @@ export default function OrderBagDrawer({
   isSubmitting = false,
   placingOrder = false,
 }) {
+  const initialAddr =
+    deliveryAddress === LEGACY_DEFAULT_ADDRESS ? "" : deliveryAddress || "";
+
+  const [addrValue, setAddrValue] = useState(initialAddr);
+  const [phoneValue, setPhoneValue] = useState(phoneNumber || "");
   const [addressError, setAddressError] = useState("");
   const [phoneError, setPhoneError] = useState("");
+
+  useEffect(() => {
+    const next =
+      deliveryAddress === LEGACY_DEFAULT_ADDRESS ? "" : deliveryAddress || "";
+    setAddrValue(next);
+  }, [deliveryAddress]);
+
+  useEffect(() => {
+    setPhoneValue(phoneNumber || "");
+  }, [phoneNumber]);
 
   if (!bagOpen) return null;
 
   const busy = Boolean(isSubmitting || placingOrder);
   const tr = (key, fallback) => (typeof t === "function" ? t(key) : fallback);
 
-  const cleanAddress =
-    deliveryAddress === LEGACY_DEFAULT_ADDRESS ? "" : deliveryAddress || "";
-
   const handleAddressChange = (e) => {
     const val = e.target.value;
+    setAddrValue(val);
     if (typeof onDeliveryAddressChange === "function") {
       onDeliveryAddressChange(val);
     }
@@ -60,6 +73,7 @@ export default function OrderBagDrawer({
 
   const handlePhoneChange = (e) => {
     const val = e.target.value;
+    setPhoneValue(val);
     if (typeof onPhoneNumberChange === "function") {
       onPhoneNumberChange(val);
     }
@@ -89,8 +103,8 @@ export default function OrderBagDrawer({
   };
 
   const handlePlaceOrder = async () => {
-    const trimmedAddress = cleanAddress.trim();
-    const trimmedPhone = (phoneNumber || "").trim();
+    const trimmedAddress = addrValue.trim();
+    const trimmedPhone = phoneValue.trim();
 
     if (!trimmedAddress) {
       const msg = "សូមបញ្ចូលអាសយដ្ឋានដឹកជញ្ជូនជាមុនសិន!";
@@ -99,7 +113,7 @@ export default function OrderBagDrawer({
       return;
     }
 
-    if (typeof onPhoneNumberChange === "function" && !trimmedPhone) {
+    if (!trimmedPhone) {
       const msg = "សូមបញ្ចូលលេខទូរស័ព្ទជាមុនសិន!";
       setPhoneError("សូមបញ្ចូល Phone Number");
       window.alert(msg);
@@ -116,7 +130,10 @@ export default function OrderBagDrawer({
     setPhoneError("");
 
     if (typeof onCheckout === "function") {
-      await onCheckout();
+      await onCheckout({
+        deliveryAddress: trimmedAddress,
+        phoneNumber: trimmedPhone,
+      });
     }
   };
 
@@ -235,7 +252,7 @@ export default function OrderBagDrawer({
           <input
             id="order-bag-address"
             type="text"
-            value={cleanAddress}
+            value={addrValue}
             onChange={handleAddressChange}
             placeholder="e.g. #12, St 123"
             className={`w-full rounded-xl border-2 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition ${
@@ -266,7 +283,7 @@ export default function OrderBagDrawer({
           <input
             id="order-bag-phone"
             type="tel"
-            value={phoneNumber}
+            value={phoneValue}
             onChange={handlePhoneChange}
             placeholder="e.g. 089 299 456"
             className={`w-full rounded-xl border-2 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition ${
