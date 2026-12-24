@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   X,
   ShoppingBag,
@@ -48,6 +48,8 @@ export default function OrderBagDrawer({
   isSubmitting = false,
   placingOrder = false,
 }) {
+  const safeItems = useMemo(() => (Array.isArray(bagItems) ? bagItems : []), [bagItems]);
+
   const initialAddr =
     deliveryAddress === LEGACY_DEFAULT_ADDRESS ? "" : deliveryAddress || "";
 
@@ -73,20 +75,16 @@ export default function OrderBagDrawer({
   const busy = Boolean(isSubmitting || placingOrder || submittingLocal);
   const tr = (key, fallback) => (typeof t === "function" ? t(key) : fallback);
 
-  const itemsSubtotal = Array.isArray(bagItems)
-    ? bagItems.reduce((sum, item) => {
-        const qty = toNumber(item?.quantity ?? item?.qty ?? 1, 1);
-        const price = toNumber(item?.price ?? item?.unit_price ?? 0, 0);
-        return sum + price * qty;
-      }, 0)
-    : 0;
+  const itemsSubtotal = safeItems.reduce((sum, item) => {
+    const qty = toNumber(item?.quantity ?? item?.qty ?? 1, 1);
+    const price = toNumber(item?.price ?? item?.unit_price ?? 0, 0);
+    return sum + price * qty;
+  }, 0);
 
-  const itemsCount = Array.isArray(bagItems)
-    ? bagItems.reduce(
-        (sum, item) => sum + toNumber(item?.quantity ?? item?.qty ?? 1, 1),
-        0
-      )
-    : 0;
+  const itemsCount = safeItems.reduce(
+    (sum, item) => sum + toNumber(item?.quantity ?? item?.qty ?? 1, 1),
+    0
+  );
 
   const displayCount = toNumber(totalItems, 0) > 0 ? toNumber(totalItems, 0) : itemsCount;
   const displaySubtotal = toNumber(subtotal, 0) > 0 ? toNumber(subtotal, 0) : itemsSubtotal;
@@ -161,7 +159,7 @@ export default function OrderBagDrawer({
       return;
     }
 
-    if (!Array.isArray(bagItems) || bagItems.length === 0) {
+    if (safeItems.length === 0) {
       const msg = "កន្ត្រករបស់អ្នកទទេ! សូមជ្រើសរើសមុខម្ហូបជាមុនសិន។";
       setOrderNotice(msg);
       window.alert(msg);
@@ -178,7 +176,7 @@ export default function OrderBagDrawer({
       delivery_address: trimmedAddress,
       phoneNumber: trimmedPhone,
       phone: trimmedPhone,
-      items: bagItems,
+      items: safeItems,
       subtotal: displaySubtotal,
       deliveryFee: displayFee,
       delivery_fee: displayFee,
@@ -198,7 +196,7 @@ export default function OrderBagDrawer({
         typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL
           ? import.meta.env.VITE_API_BASE_URL
           : DEFAULT_API_BASE;
-      const base = (apiBaseUrl || envBase).replace(/\/+$/, "");
+      const base = String(apiBaseUrl || envBase).replace(/\/+$/, "");
       const headers = {
         "Content-Type": "application/json",
         Accept: "application/json",
@@ -206,7 +204,8 @@ export default function OrderBagDrawer({
       const token =
         authToken ||
         (typeof window !== "undefined"
-          ? window.localStorage.getItem("token") || window.localStorage.getItem("auth_token")
+          ? window.localStorage.getItem("token") ||
+            window.localStorage.getItem("auth_token")
           : "");
       if (token) {
         headers.Authorization = `Bearer ${token}`;
@@ -258,7 +257,7 @@ export default function OrderBagDrawer({
           </div>
 
           <div className="flex items-center gap-2">
-            {bagItems.length > 0 && typeof onClearBag === "function" && (
+            {safeItems.length > 0 && typeof onClearBag === "function" && (
               <button
                 type="button"
                 onClick={onClearBag}
@@ -280,7 +279,7 @@ export default function OrderBagDrawer({
 
         {/* Items / Empty State */}
         <div className="flex-1 overflow-y-auto px-5 py-6">
-          {bagItems.length === 0 ? (
+          {safeItems.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center text-slate-400">
               <ShoppingBag className="mb-3 h-12 w-12 stroke-[1.5]" />
               <p className="text-base font-medium text-slate-600">
@@ -292,9 +291,9 @@ export default function OrderBagDrawer({
             </div>
           ) : (
             <div className="space-y-3">
-              {bagItems.map((item, idx) => {
-                const qty = toNumber(item.quantity ?? item.qty ?? 1, 1);
-                const price = toNumber(item.price ?? item.unit_price ?? 0, 0);
+              {safeItems.map((item, idx) => {
+                const qty = toNumber(item?.quantity ?? item?.qty ?? 1, 1);
+                const price = toNumber(item?.price ?? item?.unit_price ?? 0, 0);
                 const rowKey = getItemKey(item, idx);
                 return (
                   <div
@@ -302,8 +301,8 @@ export default function OrderBagDrawer({
                     className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-slate-900">{item.name}</p>
-                      {item.storeName && (
+                      <p className="truncate font-medium text-slate-900">{item?.name}</p>
+                      {item?.storeName && (
                         <p className="truncate text-xs text-slate-400">{item.storeName}</p>
                       )}
                       <p className="mt-0.5 text-xs text-slate-600">
