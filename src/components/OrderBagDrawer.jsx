@@ -8,9 +8,11 @@ import {
   MapPin,
   Phone,
   AlertCircle,
+  CheckCircle2,
 } from "lucide-react";
 
 const LEGACY_DEFAULT_ADDRESS = "Toul Kork, Phnom Penh";
+const DEFAULT_API_BASE = "https://flush-innocent-douglas-qualify.trycloudflare.com/api";
 
 function getItemKey(item, fallbackIndex) {
   return item?.id ?? item?.cartKey ?? item?.key ?? item?.dish_id ?? fallbackIndex;
@@ -35,6 +37,10 @@ export default function OrderBagDrawer({
   onRemoveItem,
   onUpdateQty,
   onCheckout,
+  onPlaceOrder,
+  onSubmitOrder,
+  apiBaseUrl,
+  authToken,
   deliveryAddress = "",
   onDeliveryAddressChange,
   phoneNumber = "",
@@ -49,6 +55,8 @@ export default function OrderBagDrawer({
   const [phoneValue, setPhoneValue] = useState(phoneNumber || "");
   const [addressError, setAddressError] = useState("");
   const [phoneError, setPhoneError] = useState("");
+  const [orderNotice, setOrderNotice] = useState("");
+  const [submittingLocal, setSubmittingLocal] = useState(false);
 
   useEffect(() => {
     const next =
@@ -62,7 +70,7 @@ export default function OrderBagDrawer({
 
   if (!bagOpen) return null;
 
-  const busy = Boolean(isSubmitting || placingOrder);
+  const busy = Boolean(isSubmitting || placingOrder || submittingLocal);
   const tr = (key, fallback) => (typeof t === "function" ? t(key) : fallback);
 
   const itemsSubtotal = Array.isArray(bagItems)
@@ -81,12 +89,8 @@ export default function OrderBagDrawer({
     : 0;
 
   const displayCount = toNumber(totalItems, 0) > 0 ? toNumber(totalItems, 0) : itemsCount;
-
-  const displaySubtotal =
-    toNumber(subtotal, 0) > 0 ? toNumber(subtotal, 0) : itemsSubtotal;
-
+  const displaySubtotal = toNumber(subtotal, 0) > 0 ? toNumber(subtotal, 0) : itemsSubtotal;
   const displayFee = toNumber(deliveryFee, 0);
-
   const propTotal = toNumber(totalAmount, 0);
   const computedTotal = displaySubtotal + (displaySubtotal > 0 ? displayFee : 0);
   const displayTotal = propTotal > 0 ? propTotal : computedTotal;
@@ -94,6 +98,7 @@ export default function OrderBagDrawer({
   const handleAddressChange = (e) => {
     const val = e.target.value;
     setAddrValue(val);
+    setOrderNotice("");
     if (typeof onDeliveryAddressChange === "function") {
       onDeliveryAddressChange(val);
     }
@@ -105,6 +110,7 @@ export default function OrderBagDrawer({
   const handlePhoneChange = (e) => {
     const val = e.target.value;
     setPhoneValue(val);
+    setOrderNotice("");
     if (typeof onPhoneNumberChange === "function") {
       onPhoneNumberChange(val);
     }
@@ -133,13 +139,16 @@ export default function OrderBagDrawer({
     }
   };
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrderClick = async () => {
+    if (busy) return;
+
     const trimmedAddress = addrValue.trim();
     const trimmedPhone = phoneValue.trim();
 
     if (!trimmedAddress) {
       const msg = "សូមបញ្ចូលអាសយដ្ឋានដឹកជញ្ជូនជាមុនសិន!";
       setAddressError("note * ត្រូវតែបញ្ចូល Address ទើបអនុញ្ញាត ordering");
+      setOrderNotice(msg);
       window.alert(msg);
       return;
     }
@@ -147,27 +156,90 @@ export default function OrderBagDrawer({
     if (!trimmedPhone) {
       const msg = "សូមបញ្ចូលលេខទូរស័ព្ទជាមុនសិន!";
       setPhoneError("សូមបញ្ចូល Phone Number");
+      setOrderNotice(msg);
       window.alert(msg);
       return;
     }
 
     if (!Array.isArray(bagItems) || bagItems.length === 0) {
       const msg = "កន្ត្រករបស់អ្នកទទេ! សូមជ្រើសរើសមុខម្ហូបជាមុនសិន។";
+      setOrderNotice(msg);
       window.alert(msg);
       return;
     }
 
     setAddressError("");
     setPhoneError("");
+    setOrderNotice("");
+    setSubmittingLocal(true);
 
-    if (typeof onCheckout === "function") {
-      await onCheckout({
-        deliveryAddress: trimmedAddress,
-        phoneNumber: trimmedPhone,
-        subtotal: displaySubtotal,
-        deliveryFee: displayFee,
-        totalAmount: displayTotal,
+    const payload = {
+      deliveryAddress: trimmedAddress,
+      delivery_address: trimmedAddress,
+      phoneNumber: trimmedPhone,
+      phone: trimmedPhone,
+      items: bagItems,
+      subtotal: displaySubtotal,
+      deliveryFee: displayFee,
+      delivery_fee: displayFee,
+      totalAmount: displayTotal,
+      total_amount: displayTotal,
+    };
+
+    try {
+      const handler = onCheckout || onPlaceOrder || onSubmitOrder;
+      if (typeof handler === "function") {
+        await handler(payload);
+        setOrderNotice("បានផ្ញើការកុម្ម៉ង់ដោយជោគជ័យ!");
+        return;
+      }
+
+      const envBase =
+        typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL
+          ? import.meta.env.VITE_API_BASE_URL
+          : DEFAULT_API_BASE;
+      const base = (apiBaseUrl || envBase).replace(/\/+$/, "");
+      const headers = {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      };
+      const token =
+        authToken ||
+        (typeof window !== "undefined"
+          ? window.localStorage.getItem("token") || window.localStorage.getItem("auth_token")
+          : "");
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const res = await fetch(`${base}/orders`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
       });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errMsg = data?.message || `បញ្ជាទិញបរាជ័យ (${res.status})`;
+        setOrderNotice(errMsg);
+        window.alert(errMsg);
+        return;
+      }
+
+      setOrderNotice("បានផ្ញើការកុម្ម៉ង់ទៅកាន់ប្រព័ន្ធដោយជោគជ័យ!");
+      window.alert("បានផ្ញើការកុម្ម៉ង់ដោយជោគជ័យ!");
+      if (typeof onClearBag === "function") {
+        onClearBag();
+      }
+      if (typeof onClose === "function") {
+        onClose();
+      }
+    } catch (err) {
+      const errMsg = err?.message || "មិនអាចភ្ជាប់ទៅកាន់ server បានទេ";
+      setOrderNotice(errMsg);
+      window.alert(errMsg);
+    } finally {
+      setSubmittingLocal(false);
     }
   };
 
@@ -334,6 +406,21 @@ export default function OrderBagDrawer({
             </p>
           )}
 
+          {orderNotice && (
+            <p
+              className={`mt-2 flex items-center gap-1.5 text-xs font-medium ${
+                orderNotice.includes("ជោគជ័យ") ? "text-emerald-700" : "text-rose-600"
+              }`}
+            >
+              {orderNotice.includes("ជោគជ័យ") ? (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{orderNotice}</span>
+            </p>
+          )}
+
           <div className="mt-4 space-y-1.5 text-sm">
             <div className="flex justify-between text-slate-600">
               <span>{tr("subtotal", "Subtotal")}</span>
@@ -355,7 +442,7 @@ export default function OrderBagDrawer({
           <button
             type="button"
             disabled={busy}
-            onClick={handlePlaceOrder}
+            onClick={handlePlaceOrderClick}
             className="mt-4 w-full rounded-xl bg-[#76ad99] py-3.5 text-center text-sm font-semibold text-white transition hover:bg-[#639a86] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy ? "Placing Order..." : tr("placeOrder", "Place Order")}
