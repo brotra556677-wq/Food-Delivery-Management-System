@@ -62,28 +62,41 @@ export default function OrderBagDrawer({
     }
   };
 
-  const handleQty = (item, nextQty) => {
+  const callUpdateQty = (item, nextQty) => {
     if (typeof onUpdateQty !== "function") return;
-    const key = item?.id ?? item?.cartKey ?? item?.key;
+    const id = item?.id ?? item?.cartKey ?? item?.key ?? item?.dish_id;
+
     if (nextQty <= 0 && typeof onRemoveItem === "function") {
-      onRemoveItem(key ?? item);
+      callRemoveItem(item);
       return;
     }
-    // គាំទ្រ parent ដែលរំពឹង (id, qty) ឬ (item, qty)
-    if (onUpdateQty.length >= 2) {
-      onUpdateQty(key ?? item, nextQty);
-    } else {
-      onUpdateQty({ ...item, qty: nextQty, quantity: nextQty });
+
+    try {
+      if (id !== undefined && id !== null) {
+        onUpdateQty(id, nextQty);
+      } else {
+        onUpdateQty(item, nextQty);
+      }
+    } catch {
+      onUpdateQty(item, nextQty);
     }
   };
 
-  const handleRemove = (item) => {
+  const callRemoveItem = (item) => {
     if (typeof onRemoveItem !== "function") return;
-    const key = item?.id ?? item?.cartKey ?? item?.key;
-    onRemoveItem(key ?? item);
+    const id = item?.id ?? item?.cartKey ?? item?.key ?? item?.dish_id;
+    try {
+      if (id !== undefined && id !== null) {
+        onRemoveItem(id);
+      } else {
+        onRemoveItem(item);
+      }
+    } catch {
+      onRemoveItem(item);
+    }
   };
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
     const trimmedAddress = cleanAddress.trim();
     const trimmedPhone = (phoneNumber || "").trim();
 
@@ -94,7 +107,7 @@ export default function OrderBagDrawer({
       return;
     }
 
-    if (onPhoneNumberChange && !trimmedPhone) {
+    if (typeof onPhoneNumberChange === "function" && !trimmedPhone) {
       const msg = "សូមបញ្ចូលលេខទូរស័ព្ទជាមុនសិន!";
       setPhoneError("សូមបញ្ចូល Phone Number");
       window.alert(msg);
@@ -111,7 +124,7 @@ export default function OrderBagDrawer({
     setPhoneError("");
 
     if (typeof onCheckout === "function") {
-      onCheckout();
+      await onCheckout();
     }
   };
 
@@ -186,7 +199,7 @@ export default function OrderBagDrawer({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => handleQty(item, qty - 1)}
+                        onClick={() => callUpdateQty(item, qty - 1)}
                         className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
                       >
                         <Minus className="h-3.5 w-3.5" />
@@ -194,7 +207,7 @@ export default function OrderBagDrawer({
                       <span className="w-6 text-center text-sm font-semibold">{qty}</span>
                       <button
                         type="button"
-                        onClick={() => handleQty(item, qty + 1)}
+                        onClick={() => callUpdateQty(item, qty + 1)}
                         className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -202,7 +215,7 @@ export default function OrderBagDrawer({
                       {typeof onRemoveItem === "function" && (
                         <button
                           type="button"
-                          onClick={() => handleRemove(item)}
+                          onClick={() => callRemoveItem(item)}
                           className="ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50"
                         >
                           <Trash2 className="h-4 w-4" />
