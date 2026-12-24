@@ -10,6 +10,12 @@ import {
   AlertCircle,
 } from "lucide-react";
 
+const LEGACY_DEFAULT_ADDRESS = "Toul Kork, Phnom Penh";
+
+function getItemKey(item, fallbackIndex) {
+  return item?.id ?? item?.cartKey ?? item?.key ?? item?.dish_id ?? fallbackIndex;
+}
+
 export default function OrderBagDrawer({
   t,
   bagOpen,
@@ -40,7 +46,7 @@ export default function OrderBagDrawer({
   const tr = (key, fallback) => (typeof t === "function" ? t(key) : fallback);
 
   const cleanAddress =
-    deliveryAddress === "Toul Kork, Phnom Penh" ? "" : deliveryAddress || "";
+    deliveryAddress === LEGACY_DEFAULT_ADDRESS ? "" : deliveryAddress || "";
 
   const handleAddressChange = (e) => {
     const val = e.target.value;
@@ -62,37 +68,23 @@ export default function OrderBagDrawer({
     }
   };
 
-  const callUpdateQty = (item, nextQty) => {
-    if (typeof onUpdateQty !== "function") return;
-    const id = item?.id ?? item?.cartKey ?? item?.key ?? item?.dish_id;
-
-    if (nextQty <= 0 && typeof onRemoveItem === "function") {
-      callRemoveItem(item);
-      return;
-    }
-
-    try {
-      if (id !== undefined && id !== null) {
-        onUpdateQty(id, nextQty);
-      } else {
-        onUpdateQty(item, nextQty);
-      }
-    } catch {
-      onUpdateQty(item, nextQty);
-    }
-  };
-
-  const callRemoveItem = (item) => {
+  const handleRemove = (item) => {
     if (typeof onRemoveItem !== "function") return;
     const id = item?.id ?? item?.cartKey ?? item?.key ?? item?.dish_id;
-    try {
-      if (id !== undefined && id !== null) {
-        onRemoveItem(id);
-      } else {
-        onRemoveItem(item);
-      }
-    } catch {
-      onRemoveItem(item);
+    onRemoveItem(id !== undefined && id !== null ? id : item);
+  };
+
+  const handleQty = (item, nextQty) => {
+    if (nextQty <= 0) {
+      handleRemove(item);
+      return;
+    }
+    if (typeof onUpdateQty !== "function") return;
+    const id = item?.id ?? item?.cartKey ?? item?.key ?? item?.dish_id;
+    if (onUpdateQty.length >= 2) {
+      onUpdateQty(id !== undefined && id !== null ? id : item, nextQty);
+    } else {
+      onUpdateQty({ ...item, qty: nextQty, quantity: nextQty });
     }
   };
 
@@ -180,7 +172,7 @@ export default function OrderBagDrawer({
               {bagItems.map((item, idx) => {
                 const qty = Number(item.quantity ?? item.qty ?? 1);
                 const price = Number(item.price || 0);
-                const rowKey = item.id ?? item.cartKey ?? item.key ?? idx;
+                const rowKey = getItemKey(item, idx);
                 return (
                   <div
                     key={rowKey}
@@ -199,7 +191,7 @@ export default function OrderBagDrawer({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => callUpdateQty(item, qty - 1)}
+                        onClick={() => handleQty(item, qty - 1)}
                         className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
                       >
                         <Minus className="h-3.5 w-3.5" />
@@ -207,7 +199,7 @@ export default function OrderBagDrawer({
                       <span className="w-6 text-center text-sm font-semibold">{qty}</span>
                       <button
                         type="button"
-                        onClick={() => callUpdateQty(item, qty + 1)}
+                        onClick={() => handleQty(item, qty + 1)}
                         className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -215,7 +207,7 @@ export default function OrderBagDrawer({
                       {typeof onRemoveItem === "function" && (
                         <button
                           type="button"
-                          onClick={() => callRemoveItem(item)}
+                          onClick={() => handleRemove(item)}
                           className="ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50"
                         >
                           <Trash2 className="h-4 w-4" />
