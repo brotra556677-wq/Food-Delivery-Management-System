@@ -26,7 +26,7 @@ export default function OrderBagDrawer({
   onCheckout,
   deliveryAddress = "",
   onDeliveryAddressChange,
-  phoneNumber = "089 299 456",
+  phoneNumber = "",
   onPhoneNumberChange,
   isSubmitting = false,
 }) {
@@ -210,8 +210,8 @@ export default function OrderBagDrawer({
             required
             value={deliveryAddress}
             onChange={handleAddressChange}
-            placeholder="e.g. #12, St 123"
-            className={`w-full rounded-xl border-2 px-4 py-3 text-sm text-slate-900 outline-none transition ${
+            placeholder="e.g. #12, St 123, Phnom Penh"
+            className={`w-full rounded-xl border-2 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition ${
               addressError
                 ? "border-rose-500 bg-rose-50/40 focus:border-rose-600"
                 : "border-blue-500 focus:border-blue-600"
@@ -243,8 +243,8 @@ export default function OrderBagDrawer({
             required
             value={phoneNumber}
             onChange={handlePhoneChange}
-            placeholder="089 299 456"
-            className={`w-full rounded-xl border-2 px-4 py-3 text-sm text-slate-900 outline-none transition ${
+            placeholder="e.g. 089 299 456"
+            className={`w-full rounded-xl border-2 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition ${
               phoneError
                 ? "border-rose-500 bg-rose-50/40 focus:border-rose-600"
                 : "border-slate-300 focus:border-blue-600"
