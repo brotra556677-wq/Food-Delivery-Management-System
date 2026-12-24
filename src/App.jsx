@@ -19,6 +19,8 @@ import StoreDishModals from './components/StoreDishModals';
 const API_BASE =
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
 
+const DEFAULT_PHONE = '089 299 456';
+
 export default function App() {
   const [lang, setLang] = useState('en');
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -55,11 +57,12 @@ export default function App() {
 
   const [bagOpen, setBagOpen] = useState(false);
   const [bagItems, setBagItems] = useState(readSavedBag);
-  const [deliveryAddress, setDeliveryAddress] = useState('Toul Kork, Phnom Penh');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
 
   const [storeModalOpen, setStoreModalOpen] = useState(false);
-  const [newStore, setNewStore] = useState({ name: '', address: 'Takhmao', phone: '089 299 456', is_active: true });
+  const [newStore, setNewStore] = useState({ name: '', address: 'Takhmao', phone: DEFAULT_PHONE, is_active: true });
   const [dishModalOpen, setDishModalOpen] = useState(false);
   const [newDish, setNewDish] = useState({ name: '', category: 'Drinks', price: '2.75', description: '', image: '' });
 
@@ -193,24 +196,32 @@ export default function App() {
   const totalOrders = orders.length;
   const pendingQueue = orders.filter((o) => (o.status || 'pending').toLowerCase() === 'pending').length;
   const grossRevenue = orders.reduce((sum, o) => sum + toMoney(o.total_amount ?? o.total ?? 0), 0);
-  const totalBagCount = bagItems.reduce((sum, i) => sum + toMoney(i.qty), 0);
-  const subtotalBag = bagItems.reduce((sum, i) => sum + toMoney(i.price) * toMoney(i.qty), 0);
-  const deliveryFee = bagItems.length > 0 ? 1.0 : 0;
-  const totalBagAmount = subtotalBag + deliveryFee;
+  const totalBagCount = bagItems.reduce((sum, i) => sum + toMoney(i.qty ?? i.quantity ?? 1), 0);
+  const subtotalBag = bagItems.reduce(
+    (sum, i) => sum + toMoney(i.price ?? i.unit_price ?? 0) * toMoney(i.qty ?? i.quantity ?? 1),
+    0
+  );
   const uniqueStoresInBag = useMemo(() => {
     const map = new Map();
     bagItems.forEach((i) => map.set(i.restaurantId, i.restaurantName));
     return Array.from(map.entries());
   }, [bagItems]);
+  const storeFeeCount = Math.max(uniqueStoresInBag.length, 1);
+  const deliveryFee = bagItems.length > 0 ? 1.0 * storeFeeCount : 0;
+  const totalBagAmount = subtotalBag + deliveryFee;
 
-  const handleAddToBag = (dish) => {
+  const handleAddToBag = (dish, options = {}) => {
     if (!selectedStore || !isStoreOrderable) return;
     const drink = isDrinkItem(dish.category, dish.name);
     const chosenSugar = drink ? selectedSugarByDish[dish.id] || '100%' : undefined;
     const key = buildBagKey(selectedStore.id, dish.id, chosenSugar);
     setBagItems((prev) => {
       const existing = prev.find((i) => i.key === key);
-      if (existing) return prev.map((i) => (i.key === key ? { ...i, qty: toMoney(i.qty) + 1 } : i));
+      if (existing) {
+        return prev.map((i) =>
+          i.key === key ? { ...i, qty: toMoney(i.qty ?? i.quantity ?? 1) + 1 } : i
+        );
+      }
       return [
         ...prev,
         {
@@ -228,13 +239,18 @@ export default function App() {
         },
       ];
     });
+    setBannerError('');
     setBannerSuccess(`${dish.name}${chosenSugar ? ` (${chosenSugar})` : ''} — ${t('addedToBag')}`);
-    setBagOpen(true);
+    if (options?.openDrawer === true) {
+      setBagOpen(true);
+    }
   };
 
   const handleUpdateQty = (key, nextQty) => {
     if (nextQty <= 0) return setBagItems((prev) => prev.filter((i) => i.key !== key));
-    setBagItems((prev) => prev.map((i) => (i.key === key ? { ...i, qty: nextQty } : i)));
+    setBagItems((prev) =>
+      prev.map((i) => (i.key === key ? { ...i, qty: nextQty, quantity: nextQty } : i))
+    );
   };
 
   const handleChangeSugarInBag = (key, nextSugar) => {
@@ -245,13 +261,25 @@ export default function App() {
       if (nextKey === key) return prev;
       const rest = prev.filter((i) => i.key !== key);
       const dup = rest.find((i) => i.key === nextKey);
-      if (dup) return rest.map((i) => (i.key === nextKey ? { ...i, qty: toMoney(i.qty) + toMoney(target.qty) } : i));
+      if (dup) {
+        return rest.map((i) =>
+          i.key === nextKey
+            ? { ...i, qty: toMoney(i.qty ?? i.quantity ?? 1) + toMoney(target.qty ?? target.quantity ?? 1) }
+            : i
+        );
+      }
       return [...rest, { ...target, key: nextKey, sugarLevel: nextSugar }];
     });
   };
 
-  const handlePlaceOrder = async () => {
-    if (bagItems.length === 0 || !deliveryAddress.trim()) return;
+  const handlePlaceOrder = async (checkoutPayload = {}) => {
+    const resolvedAddress = (checkoutPayload.deliveryAddress ?? deliveryAddress ?? '').trim();
+    const resolvedPhone = (checkoutPayload.phoneNumber ?? phoneNumber ?? '').trim();
+    if (bagItems.length === 0 || !resolvedAddress) return;
+
+    setDeliveryAddress(resolvedAddress);
+    if (resolvedPhone) setPhoneNumber(resolvedPhone);
+
     setIsPlacingOrder(true);
     setBannerError('');
     try {
@@ -259,18 +287,21 @@ export default function App() {
         (acc[i.restaurantId] ||= []).push(i);
         return acc;
       }, {});
+      const perStoreFee = bagItems.length > 0 ? 1.0 : 0;
+
       for (const [restaurantId, items] of Object.entries(byStore)) {
         const res = await fetch(`${API_BASE}/orders`, {
           method: 'POST',
           headers: authHeaders,
           body: JSON.stringify({
             restaurant_id: Number(restaurantId),
-            delivery_address: deliveryAddress.trim(),
-            delivery_fee: deliveryFee,
+            delivery_address: resolvedAddress,
+            phone: resolvedPhone || DEFAULT_PHONE,
+            delivery_fee: perStoreFee,
             items: items.map((i) => ({
               restaurant_id: i.restaurantId,
               menu_item_id: i.menuItemId,
-              quantity: toMoney(i.qty),
+              quantity: toMoney(i.qty ?? i.quantity ?? 1),
               sugar_level: i.isDrink ? i.sugarLevel || '100%' : null,
             })),
           }),
@@ -285,6 +316,7 @@ export default function App() {
       setActiveTab('orders');
     } catch (err) {
       setBannerError(err?.message || 'Could not place order');
+      throw err;
     } finally {
       setIsPlacingOrder(false);
     }
@@ -295,7 +327,7 @@ export default function App() {
     const res = await fetch(`${API_BASE}/restaurants`, { method: 'POST', headers: authHeaders, body: JSON.stringify(newStore) });
     if (!res.ok) return setBannerError(`Create store failed (${res.status})`);
     setStoreModalOpen(false);
-    setNewStore({ name: '', address: 'Takhmao', phone: '089 299 456', is_active: true });
+    setNewStore({ name: '', address: 'Takhmao', phone: DEFAULT_PHONE, is_active: true });
     await fetchStores();
     setActiveTab('stores');
   };
@@ -482,18 +514,28 @@ export default function App() {
         bagOpen={bagOpen}
         onClose={() => setBagOpen(false)}
         bagItems={bagItems}
+        totalItems={totalBagCount}
         totalBagCount={totalBagCount}
         uniqueStoresInBag={uniqueStoresInBag}
+        uniqueStoreCount={storeFeeCount}
         onClearBag={() => setBagItems([])}
         onRemoveItem={(key) => setBagItems((prev) => prev.filter((i) => i.key !== key))}
         onUpdateQty={handleUpdateQty}
         onChangeSugarInBag={handleChangeSugarInBag}
         deliveryAddress={deliveryAddress}
         setDeliveryAddress={setDeliveryAddress}
+        onDeliveryAddressChange={setDeliveryAddress}
+        phoneNumber={phoneNumber}
+        setPhoneNumber={setPhoneNumber}
+        onPhoneNumberChange={setPhoneNumber}
+        subtotal={subtotalBag}
         subtotalBag={subtotalBag}
         deliveryFee={deliveryFee}
+        totalAmount={totalBagAmount}
         totalBagAmount={totalBagAmount}
+        isSubmitting={isPlacingOrder}
         isPlacingOrder={isPlacingOrder}
+        onCheckout={handlePlaceOrder}
         onPlaceOrder={handlePlaceOrder}
       />
 
