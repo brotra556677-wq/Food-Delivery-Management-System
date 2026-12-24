@@ -1,5 +1,14 @@
 import React, { useState } from "react";
-import { X, ShoppingBag, Trash2, Plus, Minus, MapPin, AlertCircle } from "lucide-react";
+import {
+  X,
+  ShoppingBag,
+  Trash2,
+  Plus,
+  Minus,
+  MapPin,
+  Phone,
+  AlertCircle,
+} from "lucide-react";
 
 export default function OrderBagDrawer({
   t,
@@ -17,9 +26,12 @@ export default function OrderBagDrawer({
   onCheckout,
   deliveryAddress = "",
   onDeliveryAddressChange,
+  phoneNumber = "089 299 456",
+  onPhoneNumberChange,
   isSubmitting = false,
 }) {
   const [addressError, setAddressError] = useState("");
+  const [phoneError, setPhoneError] = useState("");
 
   if (!bagOpen) return null;
 
@@ -35,12 +47,30 @@ export default function OrderBagDrawer({
     }
   };
 
-  const handlePlaceOrder = async () => {
-    const trimmed = (deliveryAddress || "").trim();
+  const handlePhoneChange = (e) => {
+    const val = e.target.value;
+    if (typeof onPhoneNumberChange === "function") {
+      onPhoneNumberChange(val);
+    }
+    if (phoneError && val.trim().length > 0) {
+      setPhoneError("");
+    }
+  };
 
-    if (!trimmed) {
+  const handlePlaceOrder = async () => {
+    const trimmedAddress = (deliveryAddress || "").trim();
+    const trimmedPhone = (phoneNumber || "").trim();
+
+    if (!trimmedAddress) {
       const msg = "សូមបញ្ចូលអាសយដ្ឋានដឹកជញ្ជូនជាមុនសិន!";
-      setAddressError(msg);
+      setAddressError("note* ត្រូវតែបញ្ចូល Address ទើបអនុញ្ញាត ordering");
+      window.alert(msg);
+      return;
+    }
+
+    if (!trimmedPhone) {
+      const msg = "សូមបញ្ចូលលេខទូរស័ព្ទជាមុនសិន!";
+      setPhoneError("សូមបញ្ចូល Phone Number");
       window.alert(msg);
       return;
     }
@@ -53,8 +83,12 @@ export default function OrderBagDrawer({
     }
 
     setAddressError("");
+    setPhoneError("");
     if (typeof onCheckout === "function") {
-      await onCheckout(trimmed);
+      await onCheckout({
+        deliveryAddress: trimmedAddress,
+        phoneNumber: trimmedPhone,
+      });
     }
   };
 
@@ -160,6 +194,7 @@ export default function OrderBagDrawer({
 
         {/* Footer */}
         <div className="border-t border-slate-200 bg-white px-5 py-4">
+          {/* Delivery Address */}
           <label
             htmlFor="order-bag-address"
             className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-800"
@@ -183,13 +218,47 @@ export default function OrderBagDrawer({
             }`}
           />
 
-          {addressError && (
+          <p
+            className={`mt-1.5 flex items-center gap-1.5 text-xs ${
+              addressError ? "font-semibold text-rose-600" : "text-slate-500"
+            }`}
+          >
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>note* ត្រូវតែបញ្ចូល Address ទើបអនុញ្ញាត ordering</span>
+          </p>
+
+          {/* Phone Number */}
+          <label
+            htmlFor="order-bag-phone"
+            className="mt-3 mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-800"
+          >
+            <Phone className="h-4 w-4 text-emerald-600" />
+            <span>{tr("phoneNumber", "Phone Number")}</span>
+            <span className="text-rose-500">*</span>
+          </label>
+
+          <input
+            id="order-bag-phone"
+            type="tel"
+            required
+            value={phoneNumber}
+            onChange={handlePhoneChange}
+            placeholder="089 299 456"
+            className={`w-full rounded-xl border-2 px-4 py-3 text-sm text-slate-900 outline-none transition ${
+              phoneError
+                ? "border-rose-500 bg-rose-50/40 focus:border-rose-600"
+                : "border-slate-300 focus:border-blue-600"
+            }`}
+          />
+
+          {phoneError && (
             <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-rose-600">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-              <span>{addressError}</span>
+              <span>{phoneError}</span>
             </p>
           )}
 
+          {/* Totals */}
           <div className="mt-4 space-y-1.5 text-sm">
             <div className="flex justify-between text-slate-600">
               <span>{tr("subtotal", "Subtotal")}</span>
