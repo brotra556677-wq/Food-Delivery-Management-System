@@ -16,6 +16,11 @@ function getItemKey(item, fallbackIndex) {
   return item?.id ?? item?.cartKey ?? item?.key ?? item?.dish_id ?? fallbackIndex;
 }
 
+function toNumber(val, fallback = 0) {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export default function OrderBagDrawer({
   t,
   bagOpen,
@@ -59,6 +64,32 @@ export default function OrderBagDrawer({
 
   const busy = Boolean(isSubmitting || placingOrder);
   const tr = (key, fallback) => (typeof t === "function" ? t(key) : fallback);
+
+  const itemsSubtotal = Array.isArray(bagItems)
+    ? bagItems.reduce((sum, item) => {
+        const qty = toNumber(item?.quantity ?? item?.qty ?? 1, 1);
+        const price = toNumber(item?.price ?? item?.unit_price ?? 0, 0);
+        return sum + price * qty;
+      }, 0)
+    : 0;
+
+  const itemsCount = Array.isArray(bagItems)
+    ? bagItems.reduce(
+        (sum, item) => sum + toNumber(item?.quantity ?? item?.qty ?? 1, 1),
+        0
+      )
+    : 0;
+
+  const displayCount = toNumber(totalItems, 0) > 0 ? toNumber(totalItems, 0) : itemsCount;
+
+  const displaySubtotal =
+    toNumber(subtotal, 0) > 0 ? toNumber(subtotal, 0) : itemsSubtotal;
+
+  const displayFee = toNumber(deliveryFee, 0);
+
+  const propTotal = toNumber(totalAmount, 0);
+  const computedTotal = displaySubtotal + (displaySubtotal > 0 ? displayFee : 0);
+  const displayTotal = propTotal > 0 ? propTotal : computedTotal;
 
   const handleAddressChange = (e) => {
     const val = e.target.value;
@@ -120,7 +151,7 @@ export default function OrderBagDrawer({
       return;
     }
 
-    if (bagItems.length === 0) {
+    if (!Array.isArray(bagItems) || bagItems.length === 0) {
       const msg = "កន្ត្រករបស់អ្នកទទេ! សូមជ្រើសរើសមុខម្ហូបជាមុនសិន។";
       window.alert(msg);
       return;
@@ -133,6 +164,9 @@ export default function OrderBagDrawer({
       await onCheckout({
         deliveryAddress: trimmedAddress,
         phoneNumber: trimmedPhone,
+        subtotal: displaySubtotal,
+        deliveryFee: displayFee,
+        totalAmount: displayTotal,
       });
     }
   };
@@ -147,7 +181,7 @@ export default function OrderBagDrawer({
               {tr("yourOrderCart", "Your Order Cart")}
             </h2>
             <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-              {totalItems}
+              {displayCount}
             </span>
           </div>
 
@@ -187,8 +221,8 @@ export default function OrderBagDrawer({
           ) : (
             <div className="space-y-3">
               {bagItems.map((item, idx) => {
-                const qty = Number(item.quantity ?? item.qty ?? 1);
-                const price = Number(item.price || 0);
+                const qty = toNumber(item.quantity ?? item.qty ?? 1, 1);
+                const price = toNumber(item.price ?? item.unit_price ?? 0, 0);
                 const rowKey = getItemKey(item, idx);
                 return (
                   <div
@@ -303,18 +337,18 @@ export default function OrderBagDrawer({
           <div className="mt-4 space-y-1.5 text-sm">
             <div className="flex justify-between text-slate-600">
               <span>{tr("subtotal", "Subtotal")}</span>
-              <span>${Number(subtotal || 0).toFixed(2)}</span>
+              <span>${displaySubtotal.toFixed(2)}</span>
             </div>
             <div className="flex justify-between text-slate-600">
               <span>
                 {tr("deliveryFee", "Delivery Fee")}
                 {uniqueStoreCount > 1 ? ` (${uniqueStoreCount})` : ""}
               </span>
-              <span>${Number(deliveryFee || 0).toFixed(2)}</span>
+              <span>${displayFee.toFixed(2)}</span>
             </div>
             <div className="flex justify-between pt-1 text-base font-bold text-slate-900">
               <span>{tr("totalAmount", "Total Amount:")}</span>
-              <span>${Number(totalAmount || 0).toFixed(2)}</span>
+              <span>${displayTotal.toFixed(2)}</span>
             </div>
           </div>
 
