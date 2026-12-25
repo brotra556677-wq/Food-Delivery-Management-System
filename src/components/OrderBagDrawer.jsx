@@ -144,8 +144,8 @@ export default function OrderBagDrawer({
     const trimmedPhone = phoneValue.trim();
 
     if (!trimmedAddress) {
-      const msg = "សូមបញ្ចូលអាសយដ្ឋានដឹកជញ្ជូនជាមុនសិន!";
-      setAddressError("note * ត្រូវតែបញ្ចូល Address ទើបអនុញ្ញាត ordering");
+      const msg = "ត្រូវតែបញ្ចូល Address ទើបអនុញ្ញាត ordering";
+      setAddressError("note * សូមបញ្ចូលអាសយដ្ឋានដឹកជញ្ជូនជាមុនសិន!");
       setOrderNotice(msg);
       window.alert(msg);
       return;
@@ -373,7 +373,7 @@ export default function OrderBagDrawer({
             }`}
           >
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            <span>note * ត្រូវតែបញ្ចូល Address ទើបអនុញ្ញាត ordering</span>
+            <span>note * សូមបញ្ចូលអាសយដ្ឋានដឹកជញ្ជូនជាមុនសិន!</span>
           </p>
 
           <label
