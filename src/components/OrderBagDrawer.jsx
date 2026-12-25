@@ -144,8 +144,8 @@ export default function OrderBagDrawer({
     const trimmedPhone = phoneValue.trim();
 
     if (!trimmedAddress) {
-      const msg = "ត្រូវតែបញ្ចូល Address ទើបអនុញ្ញាត ordering";
-      setAddressError("note * សូមបញ្ចូលអាសយដ្ឋានដឹកជញ្ជូនជាមុនសិន!");
+      const msg = "ត្រូវតែបញ្ចូល អាស័យដ្ឋាននិងលេខទូរស័ព្ទ ជាមុនសិនទើបអនុញ្ញាតការកម្មង់";
+      setAddressError("note * សូមបញ្ចូលអាស័យដ្ឋានដឹកជញ្ជូនជាមុនសិន!");
       setOrderNotice(msg);
       window.alert(msg);
       return;
