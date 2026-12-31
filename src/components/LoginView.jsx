@@ -1,139 +1,148 @@
-import React, { useEffect, useState } from 'react';
-import { ShieldCheck, UserCheck, UtensilsCrossed } from 'lucide-react';
+import { useEffect, useState } from "react";
 
-const DEMO_PASSWORD = '12345678';
+const DEMO_CREDENTIALS = {
+  admin: {
+    email: "admin@delivery.local",
+    password: "123",
+  },
+  customer: {
+    email: "customer@delivery.local",
+    password: "321",
+  },
+};
 
-export default function LoginView({
-  t,
-  email,
-  setEmail,
-  password,
-  setPassword,
-  authLoading,
-  bannerError,
-  onLogin,
-}) {
-  const [unlocked, setUnlocked] = useState(false);
-  const [resetKey, setResetKey] = useState(0);
+export default function LoginView({ onLogin, loading = false, error = "" }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [formKey, setFormKey] = useState(0);
 
   useEffect(() => {
-    setEmail('');
-    setPassword('');
-    setUnlocked(false);
-    setResetKey((k) => k + 1);
-  }, [setEmail, setPassword]);
+    setEmail("");
+    setPassword("");
+  }, []);
 
-  const handleFillDemo = (demoEmail) => {
-    setUnlocked(true);
-    setEmail(demoEmail);
-    setPassword(DEMO_PASSWORD);
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onLogin?.({
+      email: email.trim(),
+      password,
+    });
+  };
+
+  const handleDemoLogin = (role) => {
+    const creds = DEMO_CREDENTIALS[role];
+    if (!creds) return;
+    setEmail(creds.email);
+    setPassword(creds.password);
+    onLogin?.(creds);
+  };
+
+  const handleClear = () => {
+    setEmail("");
+    setPassword("");
+    setFormKey((k) => k + 1);
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-slate-50 to-amber-50/40 p-4">
-      <div className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-8 shadow-xl">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-amber-400">
-            <UtensilsCrossed className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
-              {t('appTitle')}
-            </h1>
-            <p className="text-xs font-medium text-slate-500">{t('appSubtitle')}</p>
-          </div>
-        </div>
+    <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm border border-slate-100">
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900 mb-6">
+        Sign in to workspace
+      </h1>
 
-        <h2 className="mt-7 text-xl font-bold text-slate-900">Sign in to workspace</h2>
+      <form
+        key={formKey}
+        onSubmit={handleSubmit}
+        autoComplete="off"
+        className="space-y-4"
+      >
+        {/* Dummy inputs to discourage browser autofill */}
+        <input
+          type="text"
+          name="prevent_autofill_user"
+          autoComplete="username"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="hidden"
+        />
+        <input
+          type="password"
+          name="prevent_autofill_pass"
+          autoComplete="current-password"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="hidden"
+        />
 
-        {bannerError && (
-          <div className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
-            {bannerError}
-          </div>
-        )}
-
-        <form
-          key={resetKey}
-          onSubmit={(e) => onLogin(e)}
-          autoComplete="off"
-          className="mt-4 space-y-3.5"
-        >
-          {/* Dummy fields ជួយបង្វែរ Chrome/Edge Autofill */}
+        <div>
           <input
-            type="text"
-            name="fake_user"
-            autoComplete="username"
-            tabIndex={-1}
-            aria-hidden="true"
-            className="hidden"
-          />
-          <input
-            type="password"
-            name="fake_pass"
-            autoComplete="current-password"
-            tabIndex={-1}
-            aria-hidden="true"
-            className="hidden"
-          />
-
-          <input
-            type={unlocked ? 'email' : 'text'}
-            name="workspace_email_field"
-            value={email}
-            onFocus={() => setUnlocked(true)}
-            onChange={(e) => {
-              setUnlocked(true);
-              setEmail(e.target.value);
-            }}
-            autoComplete="off"
+            type="email"
+            name="workspace_email"
             placeholder="Email"
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="off"
             required
+            className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
           />
+        </div>
+
+        <div>
           <input
             type="password"
-            name="workspace_password_field"
-            value={password}
-            onFocus={() => setUnlocked(true)}
-            onChange={(e) => {
-              setUnlocked(true);
-              setPassword(e.target.value);
-            }}
-            autoComplete="new-password"
+            name="workspace_password"
             placeholder="Password"
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
             required
+            className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
           />
-          <button
-            type="submit"
-            disabled={authLoading}
-            className="w-full rounded-xl bg-slate-950 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-          >
-            {authLoading ? 'Signing in...' : 'Sign In'}
-          </button>
-        </form>
-
-        <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4">
-          <button
-            type="button"
-            disabled={authLoading}
-            onClick={() => handleFillDemo('admin@delivery.local')}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2.5 text-xs font-semibold text-amber-700 hover:bg-amber-50 disabled:opacity-50"
-          >
-            <ShieldCheck className="h-4 w-4" />
-            Admin Demo
-          </button>
-          <button
-            type="button"
-            disabled={authLoading}
-            onClick={() => handleFillDemo('customer@delivery.local')}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
-          >
-            <UserCheck className="h-4 w-4" />
-            Customer Demo
-          </button>
         </div>
+
+        {error ? (
+          <p className="text-sm text-red-600" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full rounded-xl bg-[#050816] py-3 text-sm font-medium text-white hover:bg-slate-900 disabled:opacity-60 transition"
+        >
+          {loading ? "Signing In..." : "Sign In"}
+        </button>
+      </form>
+
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => handleDemoLogin("admin")}
+          className="rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2.5 text-sm font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-60 transition"
+        >
+          Admin Demo (123)
+        </button>
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => handleDemoLogin("customer")}
+          className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 transition"
+        >
+          Customer Demo (321)
+        </button>
       </div>
+
+      {(email || password) && (
+        <button
+          type="button"
+          onClick={handleClear}
+          className="mt-3 w-full text-xs text-slate-400 hover:text-slate-600"
+        >
+          Clear fields
+        </button>
+      )}
     </div>
   );
 }
